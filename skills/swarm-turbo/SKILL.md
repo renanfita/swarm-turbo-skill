@@ -1,564 +1,275 @@
 ---
 name: swarm-turbo
-description: |
-  Advanced multi-agent orchestration system with 36+ specialized agents.
-  Supports hierarchical swarms, intelligent domain routing, parallel-within-parallel
-  execution, security-first protocols, and adaptive synthesis.
-allowed-tools: Task, TodoWrite, AskUserQuestion, Read, Glob, Grep, Bash, Write, Edit
-version: 3.0.0
-author: CliniKai Engineering
+description: Orchestrate many Claude Code subagents in parallel for codebase audits, multi-dimensional reviews, large migrations, hypothesis-driven debugging, and cross-checked research. Use when a request spans several domains, repeats across many files, or is too large for one agent to hold in context - and whenever the user asks for a swarm, parallel agents, a comprehensive audit, or "review everything". Routes to verified specialist subagents, picks the right execution engine (direct Agent fan-out vs. a dynamic Workflow), adversarially verifies findings, and returns one ranked report.
+allowed-tools: Agent, Workflow, SendMessage, TaskStop, TodoWrite, AskUserQuestion, Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch, Skill
 ---
 
-# Swarm Turbo v3.0 - Advanced Multi-Agent Orchestration
+# Swarm Turbo v4
 
-## Overview
+Multi-agent orchestration for Claude Code. Built and verified against **Claude Code v2.1.220**.
 
-Swarm Turbo is a next-generation multi-agent orchestration system that leverages **36+ specialized agents** across 6 domains. It implements hierarchical swarm patterns, intelligent routing, and advanced synthesis for maximum efficiency and quality.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                        SWARM TURBO ARCHITECTURE                         │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│   [User Request]                                                        │
-│         ↓                                                               │
-│   ┌─────────────────────────────────────────────────────────────────┐   │
-│   │  DOMAIN ROUTER - Intelligent request analysis & agent selection │   │
-│   └─────────────────────────────────────────────────────────────────┘   │
-│         ↓                                                               │
-│   ┌─────────────────────────────────────────────────────────────────┐   │
-│   │  ORCHESTRATOR - Hierarchical swarm coordination                 │   │
-│   │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐           │   │
-│   │  │ Primary  │ │Secondary │ │ Tertiary │ │Validation│           │   │
-│   │  │  Swarm   │ │  Swarm   │ │  Swarm   │ │  Swarm   │           │   │
-│   │  └──────────┘ └──────────┘ └──────────┘ └──────────┘           │   │
-│   └─────────────────────────────────────────────────────────────────┘   │
-│         ↓                                                               │
-│   ┌─────────────────────────────────────────────────────────────────┐   │
-│   │  SYNTHESIS ENGINE - Multi-stage conflict resolution & merging   │   │
-│   └─────────────────────────────────────────────────────────────────┘   │
-│         ↓                                                               │
-│   [Unified Report with Action Items]                                    │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+**Design rule that governs everything below: never name an agent, tool, option, or limit you have not verified in this session.** v3 of this skill listed 36 specialists that did not exist on the machine. Phase 0 exists so that cannot happen again.
 
 ---
 
-## Quick Reference
+## The orchestration loop
 
-| Aspect | Value |
-|--------|-------|
-| Max Parallel Agents | 8 (expanded from 5) |
-| Total Available Agents | 36+ specialized |
-| Domains Covered | 6 (Dev, Languages, Infra, Security, AI/ML, Core) |
-| Approval Gate | MANDATORY via AskUserQuestion |
-| Execution Modes | Single, Hierarchical, Wave, Adaptive |
-| Progress Tracking | TodoWrite integration |
+```
+0 DISCOVER   -> what agents and engines actually exist here
+1 CLASSIFY   -> scope, domains, unit count, write-risk
+2 ENGINE     -> direct Agent fan-out | Workflow | single agent
+3 PROPOSE    -> AskUserQuestion approval gate
+4 DISPATCH   -> one message, all agents
+5 COLLECT    -> results, retries, follow-ups via SendMessage
+6 VERIFY     -> adversarial cross-check before anything is reported
+7 SYNTHESIZE -> dedupe, correlate, rank, one report
+```
+
+Phases 0, 3 and 6 are mandatory. Skipping 6 is how a swarm produces confident garbage.
 
 ---
 
-## Agent Categories (36+ Agents)
+## Phase 0 - Discover (mandatory, once per session)
 
-### Core Agents (Claude Code Native)
-| Agent | Role |
-|-------|------|
-| `Explore` | Fast codebase scanning, file discovery |
-| `Plan` | Architecture design, implementation strategy |
-| `Bash` | Command execution, testing, builds |
-| `general-purpose` | Deep analysis, transforms into specialists |
+Run the bundled discovery script. It reads `enabledPlugins` from settings and enumerates every agent directory that is actually active.
 
-### Development Agents (6)
-| Agent | Plugin | Specialty |
-|-------|--------|-----------|
-| `debug-strategist` | debugging-toolkit | Root cause analysis, debugging |
-| `backend-architect` | backend-development | System design, API architecture |
-| `api-developer` | backend-development | REST/GraphQL implementation |
-| `frontend-developer` | frontend-mobile-development | React, Vue, UI components |
-| `mobile-developer` | frontend-mobile-development | iOS, Android, React Native |
-| `cross-platform-architect` | multi-platform-apps | Electron, Tauri, cross-platform |
+```powershell
+powershell -NoProfile -File "$env:USERPROFILE\.claude\skills\swarm-turbo\scripts\discover-agents.ps1"
+```
 
-### Language Specialists (14)
-| Agent | Plugin | Languages |
-|-------|--------|-----------|
-| `python-pro` | python-development | Python best practices |
-| `django-pro` | python-development | Django framework |
-| `fastapi-pro` | python-development | FastAPI, async Python |
-| `javascript-pro` | javascript-typescript | JavaScript, ES6+ |
-| `typescript-pro` | javascript-typescript | TypeScript, type systems |
-| `rust-developer` | systems-programming | Rust, memory safety |
-| `go-developer` | systems-programming | Go, concurrency |
-| `cpp-developer` | systems-programming | C++, performance |
-| `java-architect` | jvm-languages | Java, enterprise patterns |
-| `kotlin-developer` | jvm-languages | Kotlin, Android |
-| `scala-developer` | jvm-languages | Scala, functional JVM |
-| `bash-scripter` | shell-scripting | Bash, Linux automation |
-| `powershell-developer` | shell-scripting | PowerShell, Windows |
-| `haskell-developer` | functional-programming | Haskell, pure FP |
-| `elixir-developer` | functional-programming | Elixir, Phoenix, OTP |
-| `embedded-developer` | arm-cortex-microcontrollers | ARM, embedded systems |
+```bash
+bash ~/.claude/skills/swarm-turbo/scripts/discover-agents.sh
+```
 
-### Infrastructure Agents (8)
-| Agent | Plugin | Specialty |
-|-------|--------|-----------|
-| `deployment-engineer` | deployment-strategies | Deployment patterns |
-| `validation-specialist` | deployment-validation | Pre-deployment checks |
-| `kubernetes-architect` | kubernetes-operations | K8s, Helm, operators |
-| `aws-architect` | cloud-infrastructure | AWS services, CDK |
-| `azure-architect` | cloud-infrastructure | Azure, ARM templates |
-| `gcp-architect` | cloud-infrastructure | GCP, Terraform |
-| `cicd-engineer` | cicd-automation | GitHub Actions, pipelines |
+Output is a five-column TSV: `agent`, `model`, `scope`, `subagent_type to use`, `sources`.
+**Column 4 is the value you pass as `subagent_type`** - never column 1 or 3. Treat that output as the only list of valid subagent types for this session, plus the built-ins below.
 
-### Security Agents (4)
-| Agent | Plugin | Specialty |
-|-------|--------|-----------|
-| `sast-analyst` | security-scanning | Static analysis, vulnerabilities |
-| `compliance-auditor` | security-compliance | OWASP, SOC2, GDPR |
-| `api-security-expert` | backend-api-security | API security, auth |
-| `frontend-security-expert` | frontend-mobile-security | XSS, CSRF, client security |
+If the script cannot run, fall back to `Glob` on `~/.claude/agents/*.md`, `.claude/agents/**/*.md`, and `~/.claude/plugins/marketplaces/*/plugins/*/agents/*.md`, then cross-check against `enabledPlugins` in `~/.claude/settings.json`. **Do not proceed on memory.**
 
-### AI/ML Agents (4)
-| Agent | Plugin | Specialty |
-|-------|--------|-----------|
-| `llm-developer` | llm-application-dev | LLM integration, prompts |
-| `agent-coordinator` | agent-orchestration | Multi-agent systems |
-| `context-optimizer` | context-management | Context windows, chunking |
-| `mlops-engineer` | machine-learning-ops | ML pipelines, deployment |
+### Built-in subagent types (always present unless explicitly disabled)
+
+| `subagent_type` | Tools | Notes |
+|---|---|---|
+| `Explore` | read-only (Write/Edit denied) | File discovery and search. Pass a thoroughness level: `quick`, `medium`, `very thorough`. One-shot: returns no agent id, cannot be resumed. Skips CLAUDE.md. |
+| `Plan` | read-only | Research for plan mode. Same one-shot limitation. |
+| `general-purpose` | every tool available to subagents | The workhorse. Use it with a persona prompt when no installed specialist fits. |
+| `fork` | same as the main session | Inherits full conversation history. Always inherits the parent model. |
+
+### Naming a plugin agent
+
+Plugin agents carry a scoped id, `plugin-name:agent-name`. Name collisions are the norm here, not the exception: `code-reviewer` appears in eight enabled plugins, `kubernetes-architect` and `terraform-specialist` in three each, and `deployment-engineer` ships as **haiku** in two plugins and `inherit` in a third. **Always prefer the scoped id** - column 4 of the discovery output. If a spawn fails with an unknown-agent error, retry once with the bare name, then fall back to `general-purpose` plus a persona prompt from `references/agents.md`.
 
 ---
 
-## Execution Protocol
+## Phase 1 - Classify
 
-### Phase 1: Domain Detection (Automatic)
+Produce four numbers before choosing anything:
 
-Analyze request using expanded keyword matrix:
+| Signal | How to get it | Why it matters |
+|---|---|---|
+| **Units of work** | files, endpoints, modules, questions, hypotheses | Picks the engine |
+| **Domains** | `references/routing.md` scoring | Picks the roster |
+| **Write-risk** | will agents edit files in parallel? | Decides `isolation: "worktree"` |
+| **Verifiability** | can a claim be independently checked? | Decides the Phase 6 shape |
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  DOMAIN DETECTION MATRIX                                        │
-├─────────────────────────────────────────────────────────────────┤
-│  DEVELOPMENT                                                    │
-│  → debug, error, bug, trace, stack, breakpoint                  │
-│  → architecture, design, pattern, component, module             │
-│  → api, rest, graphql, endpoint, controller                     │
-│  → frontend, react, vue, angular, ui, ux, component             │
-│  → mobile, ios, android, react-native, flutter                  │
-│  → electron, tauri, desktop, cross-platform                     │
-├─────────────────────────────────────────────────────────────────┤
-│  LANGUAGES (auto-detect from file extensions & content)         │
-│  → .py, python, django, fastapi, flask                          │
-│  → .ts, .tsx, typescript, type, interface                       │
-│  → .js, .jsx, javascript, node, npm                             │
-│  → .rs, rust, cargo, unsafe, lifetime                           │
-│  → .go, golang, goroutine, channel                              │
-│  → .java, .kt, .scala, jvm, spring, gradle                      │
-│  → .sh, .ps1, bash, powershell, script                          │
-│  → .hs, haskell, monad, .ex, elixir, phoenix                    │
-│  → .c, .cpp, .h, embedded, arm, cortex                          │
-├─────────────────────────────────────────────────────────────────┤
-│  INFRASTRUCTURE                                                 │
-│  → deploy, release, rollback, blue-green, canary                │
-│  → kubernetes, k8s, helm, pod, service, ingress                 │
-│  → aws, ec2, lambda, s3, cloudfront, cdk                        │
-│  → azure, arm, blob, functions                                  │
-│  → gcp, compute, cloud-run, bigquery                            │
-│  → ci, cd, pipeline, github-actions, jenkins                    │
-├─────────────────────────────────────────────────────────────────┤
-│  SECURITY                                                       │
-│  → vulnerability, cve, sast, dast, scan                         │
-│  → compliance, owasp, soc2, gdpr, pci, hipaa                    │
-│  → auth, jwt, oauth, session, token, csrf, xss                  │
-│  → injection, sqli, sanitize, escape, validate                  │
-├─────────────────────────────────────────────────────────────────┤
-│  AI/ML                                                          │
-│  → llm, gpt, claude, prompt, embedding, vector                  │
-│  → agent, orchestration, chain, rag, retrieval                  │
-│  → context, token, window, chunk, summarize                     │
-│  → ml, model, training, inference, pipeline, mlops              │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Phase 2: Swarm Mode Selection
-
-Based on complexity and domain count:
-
-| Condition | Mode | Description |
-|-----------|------|-------------|
-| 1 domain, simple | `SINGLE` | One specialist agent |
-| 2 domains | `DUAL` | Two specialists parallel |
-| 3+ domains | `SWARM` | Multiple specialists parallel |
-| Complex + validation | `HIERARCHICAL` | Phased execution |
-| Enterprise audit | `WAVE` | Sequential waves of specialists |
-| Unknown scope | `ADAPTIVE` | Explore first, then route |
-
-### Phase 3: Proposal Gate (MANDATORY)
-
-```javascript
-AskUserQuestion({
-  questions: [{
-    header: "Swarm Turbo",
-    question: `Detected: ${domains.join(', ')}. Deploy ${mode} swarm with ${agentCount} agents?`,
-    options: [
-      { label: "Deploy (Recommended)", description: agentList },
-      { label: "Customize agents", description: "Select specific agents" },
-      { label: "Single agent", description: "Use one general-purpose agent" }
-    ],
-    multiSelect: false
-  }]
-})
-```
-
-**NEVER skip this gate. User must approve before dispatch.**
-
-### Phase 4: Parallel Dispatch
-
-Send ALL Task calls in ONE message for true parallelism:
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  PARALLEL DISPATCH (Single Message)                             │
-├─────────────────────────────────────────────────────────────────┤
-│  Message {                                                      │
-│    Task[1]: subagent_type="Explore", description="map files"    │
-│    Task[2]: subagent_type="general-purpose", prompt="security"  │
-│    Task[3]: subagent_type="general-purpose", prompt="backend"   │
-│    Task[4]: subagent_type="general-purpose", prompt="frontend"  │
-│    Task[5]: subagent_type="general-purpose", prompt="database"  │
-│  }                                                              │
-│                                                                 │
-│  → All 5 agents execute SIMULTANEOUSLY                          │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Phase 5: Advanced Synthesis
-
-Multi-stage synthesis with conflict resolution:
-
-```
-Stage 1: COLLECT       - Gather all agent outputs
-Stage 2: NORMALIZE     - Convert to unified finding format
-Stage 3: DEDUPLICATE   - Remove redundant findings
-Stage 4: CONFLICT      - Detect and resolve conflicts
-Stage 5: PRIORITIZE    - Rank by severity and impact
-Stage 6: CORRELATE     - Link related findings across domains
-Stage 7: PRESENT       - Generate unified report
-```
+Do not skip straight to a roster. Routing is a scored decision, not a vibe - see `references/routing.md`.
 
 ---
 
-## Swarm Patterns
+## Phase 2 - Choose the engine
 
-### Pattern A: Full Stack Audit (8 agents)
+This is the decision the old version got wrong, because it only had one engine.
 
-```
-PARALLEL DISPATCH:
-├── Explore: "Map codebase structure"
-├── sast-analyst: "Scan for vulnerabilities"
-├── api-security-expert: "Review API security"
-├── backend-architect: "Analyze backend design"
-├── frontend-developer: "Review frontend code"
-├── typescript-pro: "Type safety analysis"
-├── compliance-auditor: "Check compliance"
-└── cicd-engineer: "Review CI/CD security"
+| Condition | Engine | Why |
+|---|---|---|
+| 1 unit, result needed in this turn | **Direct `Agent`**, `run_in_background: false` | Cheapest path. No orchestration overhead. |
+| 2-15 units, one round of fan-out | **Direct `Agent`**, all calls in **one message** | Real parallelism, results land as completion notifications. |
+| >15 units, or the same step repeats per item | **`Workflow`** | The script holds the loop and the intermediate results; your context holds only the answer. |
+| Findings must be cross-checked before reporting | **`Workflow`** | Adversarial verify is a pipeline stage, not a promise. |
+| Agents will edit files concurrently | either, plus `isolation: "worktree"` | Prevents write conflicts. |
+| Long-lived peers that need to talk to each other | **Agent teams** - only if `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` | Off by default. Check before offering it. |
 
-SYNTHESIS: Cross-domain correlation
-```
+Full engine reference, verified API surface and limits: `references/patterns.md` and `references/workflows.md`.
 
-### Pattern B: Language-Specific Deep Dive (4-6 agents)
+### Direct `Agent` - verified parameters
 
-```
-PARALLEL DISPATCH (for TypeScript project):
-├── Explore: "Find all .ts/.tsx files"
-├── typescript-pro: "Type system analysis"
-├── javascript-pro: "Runtime patterns"
-├── frontend-developer: "Component review"
-└── sast-analyst: "Security scan"
+| Parameter | Values | Notes |
+|---|---|---|
+| `description` | 3-5 words | **Required.** |
+| `prompt` | the task | **Required.** Self-contained: the subagent does not see the conversation. |
+| `subagent_type` | discovered in Phase 0 | Omit for the default agent. |
+| `model` | `sonnet` \| `opus` \| `haiku` \| `fable` | Overrides the agent definition. Omit to inherit. Ignored for `fork`. |
+| `run_in_background` | boolean | **Agents run in the background by default.** Set `false` when you need the result before continuing. |
+| `name` | string | Makes the agent addressable via `SendMessage({to: name})`. |
+| `isolation` | `"worktree"` \| `"remote"` | `worktree` = own copy of the repo, auto-removed if unchanged. Only for agents that contend for the **same** files - a worktree hides the result from any agent outside it. |
 
-SYNTHESIS: Language-focused report
-```
+`mode` and `team_name` are deprecated and ignored - do not emit them. There is **no `effort` parameter on the `Agent` tool**: effort is subagent-definition frontmatter, and a per-call option only inside a Workflow's `agent()`.
 
-### Pattern C: Infrastructure Audit (6 agents)
+### Live limits (Claude Code v2.1.220 defaults)
 
-```
-PARALLEL DISPATCH:
-├── Explore: "Find infra configs"
-├── kubernetes-architect: "K8s review"
-├── aws-architect: "AWS resources"
-├── cicd-engineer: "Pipeline analysis"
-├── deployment-engineer: "Deployment patterns"
-└── validation-specialist: "Pre-deploy checks"
+| Limit | Default | Env var |
+|---|---|---|
+| Concurrent subagents per session | 20 | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` |
+| Total subagents per session | 200 | `CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION` |
+| Subagent nesting depth | 3 | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` |
+| Concurrent agents inside one Workflow | `min(16, max(2, cores-2))` | - |
+| Total `agent()` calls per Workflow run | 1000 | - |
 
-SYNTHESIS: Infrastructure health report
-```
-
-### Pattern D: Security Comprehensive (5 agents)
-
-```
-PARALLEL DISPATCH:
-├── sast-analyst: "Static analysis"
-├── api-security-expert: "API vulnerabilities"
-├── frontend-security-expert: "Client-side security"
-├── compliance-auditor: "Compliance check"
-└── Bash: "Run security scans"
-
-SYNTHESIS: Security assessment report
-```
-
-### Pattern E: Debug Investigation (4 agents)
-
-```
-PARALLEL DISPATCH:
-├── Explore: "Find related files"
-├── debug-strategist: "Root cause analysis"
-├── [language-specialist]: "Language-specific debug"
-└── Bash: "Run tests, check logs"
-
-SYNTHESIS: Bug report with fix recommendations
-```
-
-### Pattern F: AI/ML System Review (4 agents)
-
-```
-PARALLEL DISPATCH:
-├── llm-developer: "LLM integration review"
-├── agent-coordinator: "Multi-agent patterns"
-├── context-optimizer: "Context efficiency"
-└── mlops-engineer: "ML pipeline review"
-
-SYNTHESIS: AI system health report
-```
-
-### Pattern G: Hierarchical (Enterprise)
-
-```
-WAVE 1 (Discovery):
-├── Explore: "Full codebase map"
-└── Plan: "Architecture analysis"
-
-[Wait for results]
-
-WAVE 2 (Deep Analysis - uses Wave 1 context):
-├── sast-analyst: "Security (focused on critical paths)"
-├── backend-architect: "Backend (focused on core services)"
-├── frontend-developer: "Frontend (focused on user flows)"
-└── compliance-auditor: "Compliance (focused on data handling)"
-
-[Wait for results]
-
-WAVE 3 (Validation):
-├── Bash: "Run all tests"
-└── validation-specialist: "Verify findings"
-
-SYNTHESIS: Enterprise audit report
-```
+There is no 5-agent or 8-agent platform cap. If you impose a smaller number, say it is a **synthesis-quality heuristic**, not a platform limit. Past ~8 independent findings streams, synthesis quality - not concurrency - is the binding constraint.
 
 ---
 
-## Output Templates
+## Phase 3 - Propose (mandatory gate)
 
-### During Execution
+Never dispatch a swarm without approval. Use `AskUserQuestion` with the engine, the roster, and the honest cost.
 
-```markdown
-## Swarm Turbo Status
-
-**Mode:** SWARM | **Agents:** 5 | **Domain:** Full Stack
-
-| # | Agent | Role | Status | Findings |
-|---|-------|------|--------|----------|
-| 1 | Task-1 | Explorer | ✅ Done | 47 files mapped |
-| 2 | Task-2 | sast-analyst | 🔄 Running | — |
-| 3 | Task-3 | backend-architect | 🔄 Running | — |
-| 4 | Task-4 | frontend-developer | ✅ Done | 3 findings |
-| 5 | Task-5 | typescript-pro | ✅ Done | 5 findings |
-
-Progress: ███████████░░░░░░░░░ 60%
+```
+AskUserQuestion({ questions: [{
+  header: "Swarm plan",
+  question: "Detected <domains> across <N> units. Run <ENGINE> with <k> agents?",
+  options: [
+    { label: "Run it (Recommended)", description: "<agent list>, ~<k> agents, verify pass included" },
+    { label: "Narrow the scope",     description: "<smaller slice> first, to gauge cost" },
+    { label: "Single agent",         description: "One general-purpose pass, no fan-out" }
+  ],
+  multiSelect: false
+}]})
 ```
 
-### Final Report
+Say the cost out loud. A workflow that schedules more than 25 agents or projects past 1.5M tokens raises a `Large workflow` warning; a swarm is meaningfully more expensive than one conversation. If the user is unsure, propose running one directory or one question first.
 
-```markdown
-## Swarm Turbo Report
-
-**Mode:** SWARM | **Agents:** 5 | **Duration:** Parallel execution
-**Findings:** 15 total | **Critical:** 2 | **High:** 5 | **Medium:** 8
+Exception: if the user already said "use a workflow", typed `ultracode`, or invoked a saved `/swarm-*` command, that is the approval - do not ask twice.
 
 ---
 
-### 🔴 Critical (P0) - Immediate Action Required
+## Phase 4 - Dispatch
 
-1. **[Security]** [server/auth.ts:45](server/auth.ts#L45)
-   - **Issue:** SQL injection in user lookup
-   - **Impact:** Full database compromise possible
-   - **Fix:** Use parameterized queries
-   - **Agents:** sast-analyst ✓, api-security-expert ✓
+**All `Agent` calls for one wave go in a single message.** Separate messages serialize them.
 
-2. **[Security]** [server/upload.ts:78](server/upload.ts#L78)
-   - **Issue:** Path traversal in file upload
-   - **Impact:** Arbitrary file read/write
-   - **Fix:** Sanitize and validate file paths
-   - **Agents:** sast-analyst ✓
+Each prompt must be self-contained and must state the return contract:
+
+```
+ROLE:    <persona - see references/agents.md>
+SCOPE:   <exact paths / globs / questions>
+TASK:    <one job, stated as a question the agent can answer>
+EXCLUDE: <what other agents in this wave are covering>
+RETURN:  <schema or field list, most severe first, max N items>
+```
+
+Rules that are not optional:
+
+- One job per agent. An agent asked to do two things does neither well.
+- Non-overlapping scopes. Overlap costs tokens and produces duplicate findings.
+- Give the return shape explicitly. Free-form prose is expensive to merge.
+- Track waves with `TodoWrite`. Subagents cannot write to the parent's todo list, so track **waves**, not individual agents.
 
 ---
 
-### 🟠 High Priority (P1)
+## Phase 5 - Collect
 
-| Location | Issue | Domain | Fix |
-|----------|-------|--------|-----|
-| [api/users.ts:23](api/users.ts#L23) | Missing rate limit | Security | Add rate limiter |
-| [Login.tsx:56](Login.tsx#L56) | Password in state | Frontend | Use refs |
-| [schema.ts:89](schema.ts#L89) | Missing index | Database | Add composite index |
+Background agents report through **completion notifications**, which arrive in a later turn. There is no polling loop to write - wait for them, and do other useful work meanwhile.
 
----
+- `SendMessage({to: <name or id>, ...})` - follow up with a named agent, **with its context intact**. A completed agent auto-resumes. This replaces the old habit of pasting findings into a fresh agent.
+- `TaskStop({task_id})` - kill a runaway agent.
+- The user can run `/tasks` to see everything running, and `/workflows` for workflow runs.
 
-### 🟡 Medium Priority (P2)
+Do not report a background agent's results before its notification arrives. If asked for progress first, say it is still running.
 
-[Summary table of medium findings]
+Failure handling: an agent that returns nothing usable is a data point, not a blocker. Record it as a coverage gap in the final report and continue.
 
 ---
 
-### Cross-Domain Correlations
+## Phase 6 - Verify (mandatory)
 
-| Finding A | Finding B | Correlation |
-|-----------|-----------|-------------|
-| SQL injection (auth.ts) | Missing input validation (users.ts) | Same root cause |
-| Rate limit missing | No CSRF protection | Combined attack vector |
+Parallel agents are confidently wrong at scale. Nothing reaches the report unverified.
 
----
+| Finding class | Verification |
+|---|---|
+| Code defect | An independent agent tries to **refute** it: "Default to refuted unless you can show the failing input." |
+| Cross-file claim | Re-read the cited `file:line`. No citation, no finding. |
+| Factual/research claim | Strict majority across 3 independent checkers; unreachable sources make a claim `UNVERIFIED`, never `REFUTED`. |
+| Security finding | Reproduce the path from untrusted input to sink, or downgrade the severity. |
 
-### Action Items
+One verdict vocabulary, used identically everywhere in this skill:
 
-- [ ] **P0-1:** Fix SQL injection in auth.ts
-- [ ] **P0-2:** Fix path traversal in upload.ts
-- [ ] **P1-1:** Add rate limiting to all auth endpoints
-- [ ] **P1-2:** Implement proper password handling
-- [ ] **P1-3:** Add database indexes
-
----
-
-### Files Analyzed
-
-<details>
-<summary>47 files across 6 directories</summary>
-
-- [server/auth/](server/auth/) (8 files)
-- [server/api/](server/api/) (12 files)
-- [client/src/](client/src/) (20 files)
-- [drizzle/](drizzle/) (7 files)
-
-</details>
+| Verdict | Meaning |
+|---|---|
+| `CONFIRMED` | Independently reproduced, or a refutation attempt failed against cited evidence. |
+| `PLAUSIBLE` | Consistent with the code, not reproduced. |
+| `UNVERIFIED` | The check could not run. **Not the same as refuted** - never report it as one. |
+| `REFUTED` | The refutation succeeded, or the citation did not hold. Dropped, but counted. |
 
 ---
 
-### Conflicts Resolved
+## Phase 7 - Synthesize
 
-| Conflict | Resolution | Method |
-|----------|------------|--------|
-| Auth approach | JWT + httpOnly | Security priority |
-| Rate limit value | 50/min | More restrictive |
+Seven stages, in order: **collect, normalize, deduplicate, resolve conflicts, prioritize, correlate, present.** Rules, priority formula, conflict resolution and report templates: `references/synthesis.md`.
 
----
+Non-negotiables:
 
-*Generated by Swarm Turbo v3.0*
-```
-
----
-
-## Security-First Protocols
-
-### Mandatory Security Agent
-
-For ANY swarm that touches:
-- Authentication/authorization code
-- User input handling
-- Database queries
-- File operations
-- External API calls
-
-**ALWAYS include at least one security agent.**
-
-### Security Veto Power
-
-Security agents can VETO other agent recommendations if they introduce vulnerabilities:
-
-```
-IF security_agent.flags(recommendation) == INSECURE
-THEN reject(recommendation)
-AND log("Security veto: {reason}")
-AND suggest_secure_alternative()
-```
-
-### Sensitive Data Handling
-
-Agents MUST NOT:
-- Include actual secrets in reports
-- Log sensitive user data
-- Expose internal paths unnecessarily
+- Every finding carries `file:line`. Uncited findings are dropped.
+- Priority is computed, not felt: `severity x confidence x blast-radius`, ties broken by fix cost.
+- Conflicts between agents are surfaced, not silently averaged. Security constraints win over convenience; when two agents disagree on facts, a third resolves it or the item is escalated to the user.
+- Report what was **not** covered. A coverage gap you hide is a bug you shipped.
+- No emoji in CLI output.
 
 ---
 
-## Token Optimization
+## Security
 
-### Budget Allocation
+If the swarm touches auth, user input, database queries, file paths, deserialization, secrets, or outbound requests, a security reviewer is **mandatory** in the roster - not optional, not "if there is budget". Triggers, veto protocol, sanitization rules and severity rubric: `references/security.md`.
 
-| Component | Max Tokens |
-|-----------|------------|
-| Pre-dispatch context | 150 per agent |
-| Agent output | 400 per agent |
-| Synthesis overhead | 500 total |
-| **8-agent swarm total** | ~5000 tokens |
-
-### Compression Rules
-
-1. **Tables over prose** - Use markdown tables
-2. **File references** - `file:line` not full paths
-3. **Severity codes** - P0/P1/P2 not verbose descriptions
-4. **Filter low-value** - Only P0-P2 in main report
+Sensitive-data rule for every agent prompt: report the **location and shape** of a secret, never its value.
 
 ---
 
-## Usage Examples
+## Saved workflow commands
 
-### Basic
-```
-/swarm-turbo review the authentication module
-```
+Installed alongside this skill in `~/.claude/workflows/`. Each reads a structured `args` **object** - not positional words. Pass real JSON values; a JSON-encoded string reaches the script as one string and the run silently falls back to its defaults.
 
-### With Domain Hint
-```
-/swarm-turbo security audit of server/api
-```
+| Command | `args` | Shape |
+|---|---|---|
+| `/swarm-audit` | `{ scope, issue, votes?, maxFiles?, maxPerFile?, model? }` | Discover targets, one auditor per file, N independent refutation attempts per finding, ranked report. |
+| `/swarm-review` | `{ scope?, dimensions?, model?, strict? }` | Review along correctness, security, error-handling, performance, tests and architecture in parallel, verify each finding, merge into one summary. |
+| `/swarm-migrate` | `{ from, to, scope?, maxFiles?, dryRun?, verifyCmd? }` | **`from` and `to` are required.** Derive rules from the codebase, one agent per file, independent verification, failures reported separately. |
 
-### Enterprise Mode
-```
-/swarm-turbo comprehensive enterprise audit --hierarchical
-```
-
-### Language-Specific
-```
-/swarm-turbo typescript deep dive on client/src
-```
+Run one on a narrow slice before committing to a whole repo. `/swarm-audit` derives its own file cap from the 1000-agent run limit and logs when it lowers your `maxFiles`.
 
 ---
 
-## Related Documents
+## Reference files
 
-- [Agent Matrix](./agent-matrix.md) - Complete agent registry
-- [Orchestration Patterns](./orchestration-patterns.md) - Advanced patterns
-- [Domain Router](./domain-router.md) - Routing logic
-- [Synthesis Engine](./synthesis-engine.md) - Merge protocols
-- [Security Protocols](./security-protocols.md) - Security-first rules
-- [Optimization Guide](./optimization-guide.md) - Performance tuning
+Load only what the current task needs.
+
+| File | Load when |
+|---|---|
+| `references/routing.md` | Choosing domains and a roster |
+| `references/agents.md` | Naming agents, writing persona prompts |
+| `references/patterns.md` | Choosing an execution mode, handling failures |
+| `references/workflows.md` | Writing a Workflow script - verified DSL, do not guess |
+| `references/synthesis.md` | Merging results, writing the report |
+| `references/security.md` | Anything touching the security triggers |
+
+---
+
+## Anti-patterns
+
+| Do not | Do |
+|---|---|
+| Name an agent from memory | Discover in Phase 0 |
+| Send Agent calls in separate messages | One message per wave |
+| Fan out 40 agents by hand | Use `Workflow` |
+| Report unverified findings | Phase 6, always |
+| Ask an agent to "review the code" | Give it one question and a return schema |
+| Paste findings into a fresh agent | `SendMessage` to the original |
+| Use `worktree` isolation by default | Only when agents write concurrently - it costs 200-500ms and disk per agent |
+| Claim a platform limit | Cite the env var and its default |
 
 ---
 
 ## Changelog
 
-### v3.0.0 (Turbo Release)
-- Expanded to 36+ specialized agents
-- Added hierarchical swarm patterns
-- Implemented wave execution mode
-- Enhanced domain detection matrix
-- Added cross-domain correlation
-- Security veto power
-- Improved synthesis engine
-- Token optimization for larger swarms
+**v4.0** - Rebuilt against Claude Code v2.1.220.
+Replaced the fabricated 36-agent registry with runtime discovery plus a verified snapshot. `Task` -> `Agent` with its real parameter set. Added the `Workflow` engine, its verified DSL, and three saved workflow commands with a documented `args` contract. Added `SendMessage` continuation, `TaskStop`, `isolation: "worktree"`, and per-agent `model` routing (`effort` where it actually exists: subagent frontmatter and Workflow `agent()`). Corrected every concurrency claim to the documented env-var defaults. Made adversarial verification a required phase with one verdict vocabulary. Removed invented per-agent timeouts, the invented token-accounting model, and the invented positional CLI grammar. Split reference files so every rule has exactly one owner.
+
+**v3.0** - 36-agent registry, hierarchical and wave modes, security veto (superseded).

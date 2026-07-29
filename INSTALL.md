@@ -1,230 +1,235 @@
-# Installation Guide - Swarm Turbo v3.0
+# Installation - Swarm Turbo v4.0
 
 ## Prerequisites
 
-Before installing Swarm Turbo, ensure you have:
+| Requirement | Notes |
+|---|---|
+| Claude Code | v2.1.220 recommended. Workflows need **v2.1.154+**; the concurrency env vars need v2.1.217+ |
+| Plan | Dynamic workflows are available on all paid plans. On Pro, enable **Dynamic workflows** in `/config` |
+| Plugins | **None required.** The skill discovers whatever is installed and falls back to `general-purpose` with a persona prompt |
+| `jq` | Only for the POSIX discovery script's plugin enumeration. Without it, the script warns and still lists project and user agents |
 
-1. **Claude Code CLI** v0.3.0 or later
-2. **All required plugins** installed (24 plugins)
-
----
-
-## Plugin Installation
-
-Swarm Turbo requires 24 plugins to access all 36+ specialized agents.
-
-### Quick Install (All Plugins)
+Check your version:
 
 ```bash
-# Development
-claude plugin install debugging-toolkit backend-development frontend-mobile-development multi-platform-apps
-
-# Languages
-claude plugin install python-development javascript-typescript systems-programming jvm-languages shell-scripting functional-programming arm-cortex-microcontrollers
-
-# Infrastructure
-claude plugin install deployment-strategies deployment-validation kubernetes-operations cloud-infrastructure cicd-automation
-
-# Security
-claude plugin install security-scanning security-compliance backend-api-security frontend-mobile-security
-
-# AI & ML
-claude plugin install llm-application-dev agent-orchestration context-management machine-learning-ops
-```
-
-### Verify Plugin Installation
-
-```bash
-claude plugin list
-```
-
-You should see all 24 plugins listed as installed.
-
----
-
-## Swarm Turbo Installation
-
-### Option 1: Direct Copy (Recommended)
-
-1. Download or clone this repository
-2. Copy the skill files to your project:
-
-```bash
-# For Claude Code (project-specific)
-cp -r skills/swarm-turbo /path/to/your/project/.claude/skills/
-
-# OR for Agent SDK (project-specific)
-cp -r skills/swarm-turbo /path/to/your/project/.agent/skills/
-
-# OR for global installation (all projects)
-cp -r skills/swarm-turbo ~/.claude/skills/
-```
-
-### Option 2: Clone Directly
-
-```bash
-# For Claude Code (project-specific)
-cd /path/to/your/project/.claude/skills/
-git clone https://github.com/renanfita/swarm-turbo-skill.git swarm-turbo
-
-# OR for Agent SDK (project-specific)
-cd /path/to/your/project/.agent/skills/
-git clone https://github.com/renanfita/swarm-turbo-skill.git swarm-turbo
-```
-
-### Option 3: Install from Registry (if available)
-
-```bash
-claude skill install swarm-turbo
+claude --version
 ```
 
 ---
 
-## Verification
+## Install
 
-### Check Installation
-
-```bash
-# List installed skills
-claude skill list
-
-# You should see:
-# - swarm-turbo (v3.0.0)
-```
-
-### Test the Skill
+### macOS / Linux
 
 ```bash
-# Simple test
-/swarm-turbo review the README.md file
+git clone https://github.com/renanfita/swarm-turbo-skill.git
+cd swarm-turbo-skill
 
-# Should propose deploying 1-2 agents for analysis
+mkdir -p ~/.claude/skills/swarm-turbo ~/.claude/agents ~/.claude/workflows
+cp -r skills/swarm-turbo/*  ~/.claude/skills/swarm-turbo/
+cp    agents/*.md           ~/.claude/agents/
+cp    workflows/*.js        ~/.claude/workflows/
+cp    commands/*.md         ~/.claude/commands/     # optional
 ```
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/renanfita/swarm-turbo-skill.git
+cd swarm-turbo-skill
+
+$c = "$env:USERPROFILE\.claude"
+New-Item -ItemType Directory -Force -Path "$c\skills\swarm-turbo","$c\agents","$c\workflows" | Out-Null
+Copy-Item "skills\swarm-turbo\*" "$c\skills\swarm-turbo\" -Recurse -Force
+Copy-Item "agents\*.md"          "$c\agents\"    -Force
+Copy-Item "workflows\*.js"       "$c\workflows\" -Force
+Copy-Item "commands\*.md"        "$c\commands\"  -Force   # optional
+```
+
+### Project scope instead of user scope
+
+Replace `~/.claude` with `.claude` inside the repository you want it scoped to. Project definitions win over user definitions on a name collision.
+
+If you set `CLAUDE_CONFIG_DIR`, use that path instead of `~/.claude` everywhere above. The discovery scripts honour it.
+
+### As a plugin
+
+The repository is already laid out as a Claude Code plugin (`.claude-plugin/plugin.json`, `skills/`, `agents/`, `commands/`, `workflows/`). Add it as a local marketplace and enable it, and everything installs together.
+
+Two consequences to know before choosing this path:
+
+- Plugin components are **namespaced**. The skill becomes `swarm-turbo:swarm-turbo`, the subagents become `swarm-turbo:swarm-turbo-recon` and so on, and the workflows become `/swarm-turbo:swarm-audit`.
+- For **plugin** subagents, Claude Code ignores the `permissionMode`, `hooks`, `mcpServers` and `skills` frontmatter fields. The three shipped agents only use `tools`, `model`, `effort` and `color`, so they are unaffected - but keep it in mind if you fork them.
+
+Manual copying to `~/.claude` avoids both and is the path the documentation assumes.
+
+---
+
+## Verify
+
+### 1. Skill loaded
+
+Start Claude Code and confirm `swarm-turbo` appears in the skill list. Skills reload within a session, so you do not need a restart after editing files.
+
+### 2. Discovery runs - this is the important one
+
+```bash
+# Windows
+powershell -NoProfile -File "$env:USERPROFILE\.claude\skills\swarm-turbo\scripts\discover-agents.ps1"
+
+# macOS / Linux
+bash ~/.claude/skills/swarm-turbo/scripts/discover-agents.sh
+```
+
+Expect a five-column TSV followed by a summary:
+
+```
+# agent   model   scope   subagent_type to use   sources
+...
+# 89 distinct agents across 138 addressable ids (0 project, 3 user, 135 plugin)
+# ambiguous names - ALWAYS use the scoped id for these:
+#   code-reviewer -> comprehensive-review:code-reviewer, feature-dev:code-reviewer, ...
+# disabled plugins (their agents are NOT available): swarm-hype@local
+```
+
+The three `swarm-turbo-*` agents must appear with scope `user` (or `project`). If they do not, they were not copied to the right directory.
+
+`-Json` on the PowerShell variant emits the same data as JSON, for scripting.
+
+### 3. Workflows registered
+
+```
+/workflows
+```
+
+`swarm-audit`, `swarm-review` and `swarm-migrate` should be listed. If they are not, the `.js` files are not in `~/.claude/workflows/` — or workflows are disabled (see Troubleshooting).
+
+### 4. End-to-end smoke test
+
+Run the cheapest possible real swarm:
+
+```
+> Run /swarm-audit with args { scope: "src/**/*.ts", issue: "unhandled promise rejections", maxFiles: 3, votes: 1 }
+```
+
+Three files, one verifier each. If it returns a report - or an honest "no findings survived verification" - the whole chain works.
 
 ---
 
 ## Configuration
 
-### Default Configuration
+Nothing is required. These are the knobs that exist, all real, all optional.
 
-Swarm Turbo works out of the box with sensible defaults:
+### Concurrency and spawn limits
 
-```yaml
-max_parallel_agents: 8
-token_budget_per_agent: 400
-approval_gate: required
-security_veto: enabled
-auto_security_inclusion: true
+`~/.claude/settings.json`:
+
+```json
+{
+  "env": {
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "20",
+    "CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION": "200",
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3"
+  }
+}
 ```
 
-### Custom Configuration (Optional)
+Those are the defaults, shown so you can see what you are changing. Set the depth to `1` to turn nesting off entirely.
 
-Create `.claude/swarm-turbo-config.yml` in your project:
+### Workflow size guideline
 
-```yaml
-# Swarm Turbo Configuration
-settings:
-  max_parallel_agents: 6          # Reduce if you experience context issues
-  token_budget_per_agent: 300     # Reduce for faster, more concise output
-  approval_gate: required         # Never disable
-  security_veto: enabled          # Never disable
-  auto_security_inclusion: true   # Recommended: always enabled
+Advice Claude follows when writing a dynamic workflow, not a cap:
 
-  # Domain weights (optional fine-tuning)
-  domain_weights:
-    security: 1.5                 # Boost security domain detection
-    performance: 1.0
-    reliability: 1.0
+```json
+{ "workflowSizeGuideline": "medium" }
 ```
+
+`small` aims for fewer than 5 agents, `medium` fewer than 15 (the default), `large` fewer than 50, `unrestricted` lets Claude size it to the task.
+
+### Model routing
+
+`CLAUDE_CODE_SUBAGENT_MODEL` overrides every per-agent and per-call model choice. Useful for a cheap dry run, surprising if you forget you set it.
+
+### Turning workflows off
+
+```json
+{ "disableWorkflows": true }
+```
+
+Or `CLAUDE_CODE_DISABLE_WORKFLOWS=1`, or the **Dynamic workflows** toggle in `/config`. With workflows off, `/swarm-audit` and friends are unavailable and the skill falls back to direct `Agent` fan-out.
 
 ---
 
 ## Troubleshooting
 
-### Issue: "Skill not found"
+### "Agent type not found"
 
-**Solution:**
-```bash
-# Verify skill directory exists
-ls ~/.claude/skills/swarm-turbo
-# or
-ls /path/to/project/.claude/skills/swarm-turbo
+Almost always a scoped-id problem. Run discovery and use **column 4**, not column 1. `code-reviewer` alone is ambiguous across eight plugins; `feature-dev:code-reviewer` is not.
 
-# Ensure SKILL.md is present
-ls ~/.claude/skills/swarm-turbo/SKILL.md
-```
+If the agent is missing from discovery entirely, its plugin is disabled. Check `enabledPlugins` in `~/.claude/settings.json` — a plugin set to `false` still has its files on disk, which is exactly the trap that discovery exists to close.
 
-### Issue: "Agent not available"
+### Discovery lists no plugin agents
 
-**Solution:**
-```bash
-# Verify all plugins are installed
-claude plugin list | grep -E "(debugging|backend|frontend|python|javascript|systems|jvm|shell|functional|arm|deployment|validation|kubernetes|cloud|cicd|security|compliance|api-security|frontend-security|llm|agent-orchestration|context|mlops)"
+**POSIX:** `jq` is missing. Install it, or run the PowerShell script.
+**Both:** you have no `enabledPlugins` entries, or the plugin cache lives somewhere the script does not check. It looks under `plugins/marketplaces/<market>/plugins/<name>`, `plugins/marketplaces/<market>/<name>`, `plugins/cache/<market>/plugins/<name>`, `plugins/<market>/<name>` and `plugins/local/<name>`.
 
-# Install missing plugins
-claude plugin install <plugin-name>
-```
+### Discovery lists the same agent twice
 
-### Issue: "Too many agents selected"
+Fixed in v4.0. If you still see it, you are running an older copy of the script — the current one skips the project scan when `$PWD/.claude/agents` resolves to the same directory as the user scope, which happens when you launch Claude Code from your home directory.
 
-**Solution:**
-- Narrow your scope (be more specific in your request)
-- The skill will automatically limit to 8 agents, but a more specific request yields better results
+### `/swarm-audit` is not in the slash menu
 
-### Issue: "Context overflow"
+Workflows are disabled, the Claude Code version is below v2.1.154, or the `.js` files are not in a `workflows/` directory that Claude Code loads. Project location is `.claude/workflows/`, personal is `~/.claude/workflows/`.
 
-**Solution:**
-```yaml
-# Reduce max_parallel_agents in config
-max_parallel_agents: 5
+### A workflow returns immediately with an `error` field
 
-# Or reduce token budget
-token_budget_per_agent: 300
-```
+The syntax check failed and the run never started. Read the `error` value. The usual causes, all enforced statically:
+
+- `meta` is not the first statement, or is not a pure literal (no variables, calls, spreads or template interpolation)
+- `Date.now()`, `Math.random()` or argless `new Date()` appear anywhere — they break resume
+- TypeScript syntax; workflow scripts are plain JavaScript
+
+### A workflow reports fewer files than it scanned
+
+Expected and deliberate for `/swarm-audit`: it derives a file cap from the 1000-agent-per-run limit and logs the reduction. Lower `votes` or `maxPerFile` to raise the cap.
+
+### "Concurrent subagent limit reached"
+
+You hit 20 running subagents. The error tells Claude not to retry; the skill queues the rest into a second wave. Raise `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` if your machine can take it.
+
+### A run is more expensive than expected
+
+Check `/model`, then check how many of your roster default to opus. 21 of the 86 plugin agents in the reference snapshot do. Route the fan-out to `sonnet` or `haiku` and keep `opus` for verification and synthesis.
 
 ---
 
-## Updating
-
-### Update Swarm Turbo
+## Update
 
 ```bash
-# If installed via git
+cd swarm-turbo-skill && git pull
+cp -r skills/swarm-turbo/* ~/.claude/skills/swarm-turbo/
+cp agents/*.md ~/.claude/agents/
+cp workflows/*.js ~/.claude/workflows/
+```
+
+Upgrading from v3 replaces the six flat reference files with `references/`. Delete the old ones so stale rules cannot be read:
+
+```bash
 cd ~/.claude/skills/swarm-turbo
-git pull
-
-# If installed via copy, re-copy the files
-cp -r skills/swarm-turbo ~/.claude/skills/
+rm -f agent-matrix.md domain-router.md optimization-guide.md orchestration-patterns.md security-protocols.md synthesis-engine.md
 ```
 
-### Update Plugins
-
-```bash
-# Update all plugins
-claude plugin update
-
-# Or update specific plugins
-claude plugin update <plugin-name>
-```
+v3 remains available at the `v3.0.0` tag.
 
 ---
 
-## Uninstallation
+## Uninstall
 
 ```bash
-# Remove skill
 rm -rf ~/.claude/skills/swarm-turbo
-# or
-rm -rf /path/to/project/.claude/skills/swarm-turbo
-
-# Optionally remove plugins (if not used elsewhere)
-claude plugin uninstall <plugin-name>
+rm -f  ~/.claude/agents/swarm-turbo-*.md
+rm -f  ~/.claude/workflows/swarm-{audit,review,migrate}.js
+rm -f  ~/.claude/commands/swarm-turbo.md
 ```
 
----
-
-## Support
-
-- **Issues:** https://github.com/renanfita/swarm-turbo-skill/issues
-- **Documentation:** https://github.com/renanfita/swarm-turbo-skill
-- **Claude Code Docs:** https://docs.anthropic.com/claude-code
+Plugins you enabled for it are independent and stay enabled.

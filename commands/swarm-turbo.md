@@ -1,161 +1,56 @@
-# /swarm-turbo - Advanced Multi-Agent Orchestration
+---
+argument-hint: [what to analyze, and how deep]
+description: Run a Swarm Turbo orchestration - route to verified specialists, fan out or script it, verify, report
+---
 
-Deploy 36+ specialized agents with intelligent routing, hierarchical coordination, and security-first protocols.
+# /swarm-turbo
+
+Explicit entry point for the Swarm Turbo skill. The skill also triggers on its own when a request spans several domains or repeats across many files; use this command when you want it deliberately.
 
 ## Usage
 
 ```
-/swarm-turbo [task description]
+/swarm-turbo <what to analyze, and how deep>
 ```
+
+## What happens
+
+1. **Discover.** The bundled script enumerates the subagents that actually exist in this session. Nothing is named from memory.
+2. **Classify.** Units of work, domains, write-risk, verifiability.
+3. **Choose an engine.** One agent, a fan-out in a single message, or a dynamic `Workflow` when the work exceeds what a conversation can coordinate.
+4. **Propose.** You approve the roster and see the honest cost before anything spawns.
+5. **Dispatch, collect, verify.** Every finding faces an independent agent trying to refute it.
+6. **Synthesize.** Deduplicated, conflict-resolved, ranked, cited, with the coverage gaps stated.
 
 ## Examples
 
-```bash
-# Security audit (auto-selects security agents)
-/swarm-turbo comprehensive security audit of the authentication module
-
-# Multi-language code review (auto-detects languages)
-/swarm-turbo analyze code quality across the entire codebase
-
-# Infrastructure review (K8s, cloud, CI/CD)
-/swarm-turbo review kubernetes configurations and deployment strategy
-
-# Full stack feature (frontend + backend + security)
-/swarm-turbo review the new user dashboard feature
-
-# AI/ML system audit (LLM, agents, context, MLOps)
-/swarm-turbo analyze LLM integration and context management
-
-# Debug investigation (root cause analysis)
+```
+/swarm-turbo security audit of the authentication module
+/swarm-turbo why is the checkout endpoint slow
+/swarm-turbo review everything that changed on this branch
 /swarm-turbo investigate the login timeout bug
-
-# Performance optimization
-/swarm-turbo find performance bottlenecks in the API
-
-# Language-specific deep dive
-/swarm-turbo TypeScript type safety analysis
+/swarm-turbo comprehensive audit of the whole repo
+/swarm-turbo quick look at the migration script
 ```
 
-## How It Works
+Scope beats adjectives. `/swarm-turbo security audit of server/api` produces a better swarm than `/swarm-turbo audit everything`, because the router scores directory evidence and the roster gets pointed at real paths.
 
-```
-┌────────────────────────────────────────────────────────┐
-│  SWARM TURBO EXECUTION FLOW                            │
-├────────────────────────────────────────────────────────┤
-│                                                        │
-│  1. DOMAIN ROUTER                                      │
-│     └── Intelligent analysis of request & codebase    │
-│         • Keywords, file patterns, language detection  │
-│         • Security requirement detection               │
-│         • Agent selection (up to 8)                    │
-│                                                        │
-│  2. ORCHESTRATION                                      │
-│     └── Select execution mode                          │
-│         • SINGLE: 1 agent, focused task               │
-│         • PARALLEL: 2-8 agents, multi-domain          │
-│         • HIERARCHICAL: Multi-wave with context       │
-│         • ADAPTIVE: Explore then dynamically select   │
-│         • MESH: Cross-validation mode                 │
-│                                                        │
-│  3. APPROVAL GATE (MANDATORY)                          │
-│     └── User confirms agent selection                  │
-│                                                        │
-│  4. PARALLEL EXECUTION                                 │
-│     └── All agents run simultaneously                  │
-│                                                        │
-│  5. SYNTHESIS                                          │
-│     └── 7-stage pipeline:                              │
-│         • Collect, Normalize, Deduplicate              │
-│         • Correlate, Resolve Conflicts                 │
-│         • Prioritize, Present                          │
-│                                                        │
-│  6. UNIFIED REPORT                                     │
-│     └── Actionable findings with cross-domain insights │
-│                                                        │
-└────────────────────────────────────────────────────────┘
-```
+"quick" and "brief" narrow the roster. "comprehensive", "full" and "audit" widen it and deepen verification to a 3-vote majority. Naming agents yourself overrides the router - it will only add the mandatory security reviewer, and it will say why.
 
-## Key Features
+## For repeated work, use a saved workflow instead
 
-### 36+ Specialized Agents
+These run the same orchestration as a script, on far more items, and are rerunnable:
 
-- **Languages:** Python, TypeScript, JavaScript, Rust, Go, C++, Java, Kotlin, Scala, Bash, PowerShell, Haskell, Elixir, Django, FastAPI
-- **Development:** debug-strategist, backend-architect, api-developer, frontend-developer, mobile-developer, cross-platform-architect
-- **Infrastructure:** deployment-engineer, kubernetes-architect, aws/azure/gcp-architect, cicd-engineer, validation-specialist
-- **Security:** sast-analyst, compliance-auditor, api-security-expert, frontend-security-expert
-- **AI/ML:** llm-developer, agent-coordinator, context-optimizer, mlops-engineer
+| Command | `args` |
+|---|---|
+| `/swarm-audit` | `{ scope, issue, votes?, maxFiles?, maxPerFile?, model? }` |
+| `/swarm-review` | `{ scope?, dimensions?, model?, strict? }` |
+| `/swarm-migrate` | `{ from, to, scope?, maxFiles?, dryRun?, verifyCmd? }` |
 
-### Intelligent Routing
+Pass real JSON values, not a JSON-encoded string.
 
-- Automatic domain detection
-- Language-specific specialist selection
-- Mandatory security agent for sensitive code
-- Git context awareness
-- Project structure inference
+## Notes
 
-### Security-First
-
-- Auto-include security agents when needed
-- Security veto power (can reject insecure recommendations)
-- Sensitive data protection
-- OWASP Top 10 methodology
-- Compliance checks (GDPR, SOC2, HIPAA)
-
-### Advanced Synthesis
-
-- Cross-domain correlation (link related findings)
-- Conflict resolution (5-level hierarchy)
-- Semantic deduplication
-- Attack chain detection
-- Priority ranking
-
-## Agent Selection Examples
-
-### Security Audit Request
-```
-/swarm-turbo security audit of server/auth
-```
-**Selected agents:** sast-analyst, api-security-expert, compliance-auditor, Explore
-
-### Multi-Language Project
-```
-/swarm-turbo code review
-```
-**Detected:** TypeScript, Python
-**Selected:** typescript-pro, python-pro, sast-analyst, Explore
-
-### Infrastructure Review
-```
-/swarm-turbo review k8s deployment
-```
-**Selected:** kubernetes-architect, cicd-engineer, validation-specialist, sast-analyst
-
-### AI/ML System
-```
-/swarm-turbo analyze LLM integration
-```
-**Selected:** llm-developer, agent-coordinator, context-optimizer, sast-analyst
-
-## Protocol Documentation
-
-Full documentation available in:
-- `@swarm-turbo/SKILL.md` - Core execution protocol
-- `@swarm-turbo/agent-matrix.md` - Complete agent registry
-- `@swarm-turbo/domain-router.md` - Routing logic
-- `@swarm-turbo/orchestration-patterns.md` - Orchestration modes
-- `@swarm-turbo/synthesis-engine.md` - Synthesis logic
-- `@swarm-turbo/security-protocols.md` - Security-first rules
-- `@swarm-turbo/optimization-guide.md` - Performance tuning
-
-## Requirements
-
-- **Claude Code CLI** v0.3.0+
-- **24 plugins** installed (see README for full list)
-
-## Version
-
-Swarm Turbo v3.0.0 (Turbo Release)
-
----
-
-*Powered by Claude Code · Created by @renanfita*
+- A security reviewer is mandatory when the scope touches auth, user input, database queries, file paths, deserialization, secrets, payments, admin surfaces, migrations, CI config or key material. That is not negotiable, and narrowing it is documented in exactly one place.
+- Nothing reaches the report unverified. `UNVERIFIED` means the check could not run, and is never reported as refuted.
+- A swarm costs meaningfully more than one conversation. Price a large run on one directory first.

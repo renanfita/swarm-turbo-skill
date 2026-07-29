@@ -1,218 +1,219 @@
 # Contributing to Swarm Turbo
 
-Thank you for your interest in contributing to Swarm Turbo! This document provides guidelines and instructions.
+Thank you for your interest in contributing to Swarm Turbo. This document covers the guidelines, and one rule that matters more than all of them.
 
-## How to Contribute
+---
 
-### Reporting Issues
+## The one rule
 
-- Check if the issue already exists
+**Do not add an agent name, tool, parameter or limit you have not verified against the installed Claude Code.** Cite where you verified it: a docs URL, a shipped schema file, or the output of `scripts/discover-agents`.
+
+v3 shipped 36 agent names that did not exist on any machine. Every roster pointed at agents that could not be spawned, and nothing in the skill could detect it. That is the failure mode this project now guards against above all others.
+
+Corollaries:
+
+- Rosters name agents from the verified snapshot in `references/agents.md`, and the skill re-verifies at runtime in Phase 0. A snapshot is planning material, never authority.
+- A limit is stated with its env var and its default, or it is not stated. "Max 8 parallel agents" without a source is how v3 got it wrong.
+- Pseudo-code is not API. If it reads like a function signature, it must be one. v3 shipped `class DomainRouter`, `interface SwarmBudget` and `def check_veto` as if a runtime existed.
+- Every rule has exactly one owner file. If you need it in two places, link - do not copy. Five of v3's duplicated specs had drifted apart.
+- Mark provenance when documenting undocumented surface. `references/workflows.md` uses `[docs]` and `[observed]`; keep that discipline.
+
+---
+
+## How to contribute
+
+### Reporting issues
+
+- Check whether the issue already exists
 - Provide a clear title and description
 - Include:
   - Swarm Turbo version
-  - Claude Code version
-  - Installed plugins (claude plugin list)
-  - Full error message or unexpected behavior
+  - `claude --version`
+  - The relevant part of `scripts/discover-agents` output
+  - Full error message or the unexpected behaviour
   - Steps to reproduce
-- Tag appropriately (bug, enhancement, documentation, etc.)
+- Tag appropriately (bug, enhancement, documentation)
 
-### Suggesting Enhancements
+If the report is "agent type not found", run discovery first and check whether you used the scoped id from column 4. That is the most common cause and it is not a bug.
 
-- **New Agent Types:** Propose new specialized agents with clear use cases
-- **Orchestration Patterns:** Share new swarm patterns you've discovered
-- **Domain Detection:** Suggest improvements to keyword/pattern detection
-- **Synthesis Improvements:** Ideas for better conflict resolution or correlation
+### Suggesting enhancements
 
-### Submitting Changes
+- **Routing:** keyword, file-pattern or directory signals the router misses
+- **Patterns:** execution shapes that are genuinely different, not renamed
+- **Workflows:** new saved workflows, or corrections to the DSL reference
+- **Synthesis:** better deduplication, correlation or conflict resolution
+- **Verification:** ways to make a finding harder to fake
+
+### Submitting changes
 
 1. **Fork the repository**
 
-2. **Create a feature branch**
+2. **Create a branch**
    ```bash
-   git checkout -b feature/your-feature-name
+   git checkout -b feat/your-change
    ```
 
 3. **Make your changes**
-   - Follow existing code/documentation style
-   - Update relevant documentation
-   - Test your changes thoroughly
+   - Follow the existing structure and voice
+   - Update the owning file, not a copy of it
+   - Verify anything factual before writing it down
 
-4. **Commit your changes**
+4. **Commit**
    ```bash
-   git commit -m "Add: description of your changes"
+   git commit -m "feat: description of your change"
    ```
-   Use conventional commit format:
-   - `feat:` New feature
-   - `fix:` Bug fix
-   - `docs:` Documentation only
-   - `refactor:` Code refactoring
-   - `test:` Adding tests
-   - `chore:` Maintenance
+   Conventional commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`
 
-5. **Push to your fork**
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-
-6. **Open a Pull Request**
-   - Provide a clear description of changes
-   - Reference any related issues
-   - Explain the motivation and impact
+5. **Push and open a PR**
+   - Describe the change and its motivation
+   - **State how you verified every factual claim you added**
+   - Reference related issues
 
 ---
 
-## Development Guidelines
+## Development guidelines
 
-### Adding New Agents
+### Adding an agent to a roster
 
-1. **Document the agent** in `agent-matrix.md`:
-   ```markdown
-   ### `your-agent-name`
+Agents are not defined by this project - they come from plugins, or from `agents/`. To reference one:
 
-   **Plugin:** your-plugin-name
-   **subagent_type:** `general-purpose`
+1. **Verify it exists.** Run `scripts/discover-agents` and find it in the output. Note its scoped id (column 4) and its default model (column 2).
+2. **Add it to `references/agents.md`** in the snapshot table, with its real model and source plugins. If the same name appears in several plugins with different models, say so.
+3. **Add it to a roster** in `references/patterns.md` or a domain row in `references/routing.md`, using the **scoped id** where the bare name is ambiguous.
+4. **If it does not exist**, it belongs in the gap map in `references/agents.md` section 4, paired with the plugin that would close the gap - plus a persona seed for `general-purpose`. Do not invent a name.
 
-   Prompt template:
-   ```markdown
-   You are a [Role] specializing in [specialty].
-   [Analysis focus points]
-   [Output format]
-   ```
-   ```
+Never write an agent count into prose that will drift. The snapshot is dated; the discovery script is the source of truth.
 
-2. **Add domain detection** in `domain-router.md`:
-   - Add keywords
-   - Add file patterns
-   - Add to routing algorithm
+### Adding a support subagent
 
-3. **Update agent count** in README.md and SKILL.md
+New agents in `agents/` use only verified frontmatter fields: `name`, `description`, `tools`, `disallowedTools`, `model`, `permissionMode`, `maxTurns`, `skills`, `mcpServers`, `hooks`, `memory`, `background`, `effort`, `isolation`, `color`.
 
-### Creating New Orchestration Patterns
+- `name` must match the filename and must not contain `:`
+- `color` accepts red, blue, green, yellow, purple, orange, pink, cyan
+- Give reviewers and verifiers read-only tool sets. A verifier that can edit is not a verifier.
+- State the return contract in the body: the final text **is** the return value
 
-1. **Document in** `orchestration-patterns.md`:
-   ```markdown
-   ### Pattern SX: Your Pattern Name
+Remember that `permissionMode`, `hooks`, `mcpServers` and `skills` are **ignored for plugin subagents**, so do not rely on them if the agent may be distributed through the plugin path.
 
-   **When to use:** [Description]
+### Adding an execution pattern
 
-   [Diagram/structure]
+Document it in `references/patterns.md` with: the trigger condition, the engine, the shape, and the failure mode. A pattern that is another pattern with different words does not earn a section.
 
-   Example: [Code example]
-   ```
+### Modifying routing
 
-2. **Add to README** if it's a common pattern
+`references/routing.md` owns all detection. Keep the arithmetic honest: if you change a weight, re-check every worked example in section 8 and every claim about which signal beats which.
 
-### Modifying Synthesis Logic
+### Modifying synthesis
 
-1. **Update** `synthesis-engine.md` with:
-   - New deduplication rules
-   - New correlation patterns
-   - New conflict resolution rules
+`references/synthesis.md` owns merging, ranking and report format. If you change the priority formula, update the copy inside `agents/swarm-turbo-synthesizer.md`, which carries it for delegated synthesis - those two must agree.
 
-2. **Document the rationale** (why this improves synthesis)
+### Changing security
 
-### Enhancing Security Protocols
+`references/routing.md` section 6 owns the mandatory-trigger list. `references/security.md` owns authority, severity and safety. Security changes get extra scrutiny, and:
 
-1. **Update** `security-protocols.md`:
-   - New auto-inclusion triggers
-   - New veto conditions
-   - New sanitization rules
+- The trigger list may be extended freely. Narrowing it requires a documented exception in the one place exceptions live.
+- Never reintroduce an unconditional veto. A blocked recommendation must always come with a secure alternative.
+- Keep the OWASP checklist pinned to the current published Top 10, with the verification date.
 
-2. **Security changes require extra scrutiny**
+### Adding or changing a workflow
 
----
+Workflow scripts are plain JavaScript run by the Workflow runtime. Before opening a PR, walk the checklist in `references/workflows.md` section 10. The ones that bite hardest:
 
-## Code of Conduct
-
-- Be respectful and inclusive
-- Focus on constructive feedback
-- Help others learn and grow
-- Assume positive intent
-- No harassment or discrimination
+- `meta` is the first statement and a pure literal
+- no `Date.now()`, `Math.random()` or argless `new Date()` - a static pre-check rejects the script
+- `parallel()` receives thunks, not promises
+- `.filter(Boolean)` after every `parallel`/`pipeline`
+- `phase` passed explicitly in `opts` inside stages
+- every loop has a hard iteration cap
+- a dead agent is reported as unverified, never as clean or as refuted
 
 ---
 
 ## Testing
 
-Before submitting changes:
+There is no test runner. There is a standard of evidence.
 
-1. **Test basic functionality:**
-   ```bash
-   /swarm-turbo review test/sample-code
+1. **Parse every workflow script** with the runtime's own options (`sourceType: module`, `allowReturnOutsideFunction`, `allowAwaitOutsideFunction`), and check `meta`-first, pure-literal, banned calls and the 524288-byte limit.
+
+2. **Run the workflow scripts against DSL stubs**, including failure injection: agents returning `null`, verifiers all dying, missing required `args`, unrecognised arguments, dry run. Assert that no path lets "did not run" be reported as "clean".
+
+3. **Run both discovery scripts** on a real machine, from a home directory and from a project directory. Confirm no agent is listed twice and that disabled plugins are excluded.
+
+4. **Cross-check every agent name** in every changed file against live discovery output.
+
+5. **Check markdown**: balanced code fences (including four-backtick blocks wrapping inner fences), tables with separator rows, links that resolve.
+
+6. **Exercise the skill end to end** on the smallest real scope:
+   ```
+   > Run /swarm-audit with args { scope: "src/**/*.ts", issue: "unhandled promise rejections", maxFiles: 3, votes: 1 }
    ```
 
-2. **Test with different domains:**
-   - Security audit
-   - Multi-language project
-   - Infrastructure review
-
-3. **Verify documentation:**
-   - Check markdown formatting
-   - Verify links work
-   - Ensure examples are accurate
+State in the PR which of these you ran.
 
 ---
 
 ## Documentation
 
-- Keep documentation up-to-date
-- Use clear, concise language
-- Include examples where helpful
-- Follow existing structure and style
+- Keep it current with the code
+- Clear and concise; cut words that carry no information
+- Examples that would actually run
+- No emoji in anything a CLI will print
 
-### Documentation Structure
+### Repository structure
 
 ```
-├── README.md              # Overview, quick start
-├── INSTALL.md             # Installation guide
-├── CONTRIBUTING.md        # This file
+├── README.md                       # Overview, quick start
+├── INSTALL.md                      # Installation, verification, troubleshooting
+├── CONTRIBUTING.md                 # This file
+├── CHANGELOG.md                    # Version history
+├── .claude-plugin/plugin.json      # Plugin manifest
 ├── skills/swarm-turbo/
-│   ├── SKILL.md                # Core execution protocol
-│   ├── agent-matrix.md         # Complete agent catalog
-│   ├── domain-router.md        # Routing logic
-│   ├── orchestration-patterns.md  # Orchestration modes
-│   ├── synthesis-engine.md     # Synthesis logic
-│   ├── security-protocols.md   # Security rules
-│   └── optimization-guide.md   # Performance tuning
+│   ├── SKILL.md                    # Orchestration loop, verified Agent API, live limits
+│   ├── references/
+│   │   ├── agents.md               # Built-ins, roster snapshot, gap map, persona prompts
+│   │   ├── routing.md              # Scoring, thresholds, mandatory security triggers
+│   │   ├── patterns.md             # Execution modes, rosters, failure handling, cost
+│   │   ├── workflows.md            # The Workflow DSL, with provenance marked
+│   │   ├── synthesis.md            # Merge stages, conflict rules, report templates
+│   │   └── security.md             # Triggers, severity rubric, OWASP 2025, swarm safety
+│   └── scripts/
+│       ├── discover-agents.ps1     # Phase 0, Windows
+│       └── discover-agents.sh      # Phase 0, POSIX
+├── agents/
+│   ├── swarm-turbo-recon.md        # haiku  - structural reconnaissance
+│   ├── swarm-turbo-verifier.md     # sonnet - adversarial verification
+│   └── swarm-turbo-synthesizer.md  # opus   - dedupe, correlate, rank, cite
+├── workflows/
+│   ├── swarm-audit.js
+│   ├── swarm-review.js
+│   └── swarm-migrate.js
+└── commands/swarm-turbo.md         # Explicit entry point
 ```
 
 ---
 
-## Pull Request Process
+## Code of conduct
+
+- Be respectful and inclusive
+- Focus on constructive feedback
+- Help others learn
+- Assume positive intent
+- No harassment or discrimination
+
+---
+
+## Pull request process
 
 1. **PR is reviewed** by maintainers
-2. **Feedback** may be requested
-3. **CI checks** must pass (if applicable)
-4. **Approval** from at least one maintainer required
-5. **Squash and merge** to main branch
+2. **Factual claims are spot-checked** against the installed Claude Code
+3. **Feedback** may be requested
+4. **Approval** from at least one maintainer
+5. **Squash and merge** to main
+
+A PR that adds an unverifiable claim will be asked for a source before anything else is discussed.
 
 ---
 
-## Release Process
+## Questions
 
-Swarm Turbo follows [Semantic Versioning](https://semver.org/):
-
-- **Major (X.0.0):** Breaking changes, major new features
-- **Minor (3.X.0):** New features, backward compatible
-- **Patch (3.0.X):** Bug fixes, minor improvements
-
----
-
-## Questions?
-
-- Open an issue with the `question` label
-- Join discussions on GitHub Discussions (if enabled)
-- Check existing documentation and issues first
-
----
-
-## Recognition
-
-Contributors will be recognized in:
-- README.md (Contributors section)
-- CHANGELOG.md (for significant contributions)
-- Release notes
-
----
-
-Thank you for contributing to Swarm Turbo!
+Open an issue with the `question` tag.

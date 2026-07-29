@@ -1,0 +1,17 @@
+{
+  "name": "swarm-turbo",
+  "description": "Multi-agent orchestration for Claude Code: verified agent discovery, direct Agent fan-out or dynamic Workflow, adversarial verification, one ranked report.",
+  "version": "4.0.0",
+  "author": { "name": "Renan Fita" },
+  "homepage": "https://github.com/renanfita/swarm-turbo-skill",
+  "repository": "https://github.com/renanfita/swarm-turbo-skill",
+  "license": "MIT",
+  "keywords": [
+    "orchestration",
+    "subagents",
+    "workflows",
+    "code-review",
+    "audit",
+    "migration"
+  ]
+}
