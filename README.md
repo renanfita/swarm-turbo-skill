@@ -59,6 +59,20 @@ mkdir -p ~/.claude/workflows && cp workflows/*.js ~/.claude/workflows/
 
 Full instructions, including the plugin path and Windows commands: [INSTALL.md](INSTALL.md).
 
+## Invoking it
+
+Custom commands were merged into skills in Claude Code, so **the skill directory name is the command**. There is no command file to install.
+
+```
+/swarm-turbo security audit of server/api
+/swarm-turbo why is the checkout endpoint slow
+/swarm-turbo review everything that changed on this branch
+```
+
+Claude also loads it on its own when the request matches the `description` - a multi-domain review, a sweep across many files, an explicit ask for a swarm.
+
+The skill deliberately declares **no `allowed-tools`**. In Claude Code that field is a *permission pre-approval for the invoking turn*, not a tool filter, so listing `Write`, `Edit` and `Bash` there would silently auto-approve file writes and shell commands for something that spawns dozens of agents. Your normal permission rules apply instead.
+
 ---
 
 ## Phase 0 - the part that makes it work
@@ -157,9 +171,9 @@ agents/
   swarm-turbo-synthesizer.md  opus   - dedupe, correlate, rank, cite
 workflows/
   swarm-audit.js  swarm-review.js  swarm-migrate.js
-commands/
-  swarm-turbo.md              explicit entry point
 ```
+
+No `commands/` directory: the skill directory name already provides `/swarm-turbo`, and where a skill and a command share a name the skill wins - so a command file would be dead weight that drifts out of sync.
 
 Every rule has exactly **one owner**. In v3, routing lived in three files, security triggers in two, error handling in two, and agent prompts in two - with the copies disagreeing.
 

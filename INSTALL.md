@@ -29,8 +29,9 @@ mkdir -p ~/.claude/skills/swarm-turbo ~/.claude/agents ~/.claude/workflows
 cp -r skills/swarm-turbo/*  ~/.claude/skills/swarm-turbo/
 cp    agents/*.md           ~/.claude/agents/
 cp    workflows/*.js        ~/.claude/workflows/
-cp    commands/*.md         ~/.claude/commands/     # optional
 ```
+
+That is everything. **There is no command file to install** - custom commands were merged into skills, so the skill directory name provides `/swarm-turbo` on its own.
 
 ### Windows (PowerShell)
 
@@ -43,7 +44,6 @@ New-Item -ItemType Directory -Force -Path "$c\skills\swarm-turbo","$c\agents","$
 Copy-Item "skills\swarm-turbo\*" "$c\skills\swarm-turbo\" -Recurse -Force
 Copy-Item "agents\*.md"          "$c\agents\"    -Force
 Copy-Item "workflows\*.js"       "$c\workflows\" -Force
-Copy-Item "commands\*.md"        "$c\commands\"  -Force   # optional
 ```
 
 ### Project scope instead of user scope
@@ -54,22 +54,24 @@ If you set `CLAUDE_CONFIG_DIR`, use that path instead of `~/.claude` everywhere 
 
 ### As a plugin
 
-The repository is already laid out as a Claude Code plugin (`.claude-plugin/plugin.json`, `skills/`, `agents/`, `commands/`, `workflows/`). Add it as a local marketplace and enable it, and everything installs together.
+The repository is already laid out as a Claude Code plugin (`.claude-plugin/plugin.json`, `skills/`, `agents/`, `workflows/`). Add it as a local marketplace and enable it, and everything installs together.
 
 Two consequences to know before choosing this path:
 
-- Plugin components are **namespaced**. The skill becomes `swarm-turbo:swarm-turbo`, the subagents become `swarm-turbo:swarm-turbo-recon` and so on, and the workflows become `/swarm-turbo:swarm-audit`.
+- Plugin components are **namespaced**: the skill becomes `/swarm-turbo:swarm-turbo`, the subagents become `swarm-turbo:swarm-turbo-recon` and so on, and the workflows become `/swarm-turbo:swarm-audit`. The bare `/swarm-turbo` still invokes the skill unless another command already claims that name.
 - For **plugin** subagents, Claude Code ignores the `permissionMode`, `hooks`, `mcpServers` and `skills` frontmatter fields. The three shipped agents only use `tools`, `model`, `effort` and `color`, so they are unaffected - but keep it in mind if you fork them.
 
-Manual copying to `~/.claude` avoids both and is the path the documentation assumes.
+Manual copying to `~/.claude` avoids the namespacing and is the path the documentation assumes.
 
 ---
 
 ## Verify
 
-### 1. Skill loaded
+### 1. Skill loaded and invocable
 
-Start Claude Code and confirm `swarm-turbo` appears in the skill list. Skills reload within a session, so you do not need a restart after editing files.
+Start Claude Code and type `/swarm-turbo`. Autocomplete should offer it with the hint `[what to analyze, and how deep]`. Skills reload within a session, so you do not need a restart after editing files.
+
+The command name comes from the **directory**, not from the frontmatter `name` - for a personal or project skill, `name` is only a display label. If `/swarm-turbo` does not appear, the directory is not named `swarm-turbo` or it is not under a `skills/` path Claude Code loads.
 
 ### 2. Discovery runs - this is the important one
 
@@ -212,11 +214,12 @@ cp agents/*.md ~/.claude/agents/
 cp workflows/*.js ~/.claude/workflows/
 ```
 
-Upgrading from v3 replaces the six flat reference files with `references/`. Delete the old ones so stale rules cannot be read:
+Upgrading from v3 replaces the six flat reference files with `references/`. Delete the old ones so stale rules cannot be read, and drop the v3 command file if you installed it - the skill shadows it:
 
 ```bash
 cd ~/.claude/skills/swarm-turbo
 rm -f agent-matrix.md domain-router.md optimization-guide.md orchestration-patterns.md security-protocols.md synthesis-engine.md
+rm -f ~/.claude/commands/swarm-turbo.md
 ```
 
 v3 remains available at the `v3.0.0` tag.
@@ -229,7 +232,6 @@ v3 remains available at the `v3.0.0` tag.
 rm -rf ~/.claude/skills/swarm-turbo
 rm -f  ~/.claude/agents/swarm-turbo-*.md
 rm -f  ~/.claude/workflows/swarm-{audit,review,migrate}.js
-rm -f  ~/.claude/commands/swarm-turbo.md
 ```
 
 Plugins you enabled for it are independent and stay enabled.

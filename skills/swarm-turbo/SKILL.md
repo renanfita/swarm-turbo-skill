@@ -1,14 +1,22 @@
 ---
 name: swarm-turbo
 description: Orchestrate many Claude Code subagents in parallel for codebase audits, multi-dimensional reviews, large migrations, hypothesis-driven debugging, and cross-checked research. Use when a request spans several domains, repeats across many files, or is too large for one agent to hold in context - and whenever the user asks for a swarm, parallel agents, a comprehensive audit, or "review everything". Routes to verified specialist subagents, picks the right execution engine (direct Agent fan-out vs. a dynamic Workflow), adversarially verifies findings, and returns one ranked report.
-allowed-tools: Agent, Workflow, SendMessage, TaskStop, TodoWrite, AskUserQuestion, Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch, Skill
+argument-hint: [what to analyze, and how deep]
 ---
 
 # Swarm Turbo v4
 
 Multi-agent orchestration for Claude Code. Built and verified against **Claude Code v2.1.220**.
 
+## Request
+
+$ARGUMENTS
+
+If that is blank, the request is whatever the user asked for in the conversation. Scope beats adjectives: a path or glob in the request makes routing sharply better than "everything".
+
 **Design rule that governs everything below: never name an agent, tool, option, or limit you have not verified in this session.** v3 of this skill listed 36 specialists that did not exist on the machine. Phase 0 exists so that cannot happen again.
+
+> This skill deliberately declares **no `allowed-tools`**. In Claude Code that field is a *permission pre-approval* for the invoking turn, not a tool filter - listing `Write`, `Edit` and `Bash` there would silently auto-approve file writes and shell commands for an orchestrator that spawns dozens of agents. Your normal permission rules apply instead.
 
 ---
 
@@ -223,6 +231,17 @@ Sensitive-data rule for every agent prompt: report the **location and shape** of
 
 ---
 
+## How this skill is invoked
+
+Custom commands were merged into skills in Claude Code. This skill lives at `~/.claude/skills/swarm-turbo/`, so **the directory name is the command**:
+
+- `/swarm-turbo <request>` - explicit invocation. The text lands in the Request section above.
+- Automatic - Claude loads it when the `description` matches what the user asked for.
+
+For a personal or project skill the frontmatter `name` is only a display label; the command always comes from the directory. There is no separate command file to install, and there should not be: if a skill and a command share a name, **the skill wins** and the command file is dead weight that will drift out of sync.
+
+---
+
 ## Saved workflow commands
 
 Installed alongside this skill in `~/.claude/workflows/`. Each reads a structured `args` **object** - not positional words. Pass real JSON values; a JSON-encoded string reaches the script as one string and the run silently falls back to its defaults.
@@ -268,6 +287,8 @@ Load only what the current task needs.
 ---
 
 ## Changelog
+
+**v4.0.1** - Removed `allowed-tools`. That field is a permission pre-approval for the invoking turn, not a tool filter, so listing `Write`, `Edit` and `Bash` silently auto-approved writes and shell commands. Added `argument-hint` and an explicit `$ARGUMENTS` section so `/swarm-turbo <request>` puts the request at the top instead of appending it after the whole protocol. Documented that the command name comes from the directory, and dropped the redundant command file that the skill shadows anyway.
 
 **v4.0** - Rebuilt against Claude Code v2.1.220.
 Replaced the fabricated 36-agent registry with runtime discovery plus a verified snapshot. `Task` -> `Agent` with its real parameter set. Added the `Workflow` engine, its verified DSL, and three saved workflow commands with a documented `args` contract. Added `SendMessage` continuation, `TaskStop`, `isolation: "worktree"`, and per-agent `model` routing (`effort` where it actually exists: subagent frontmatter and Workflow `agent()`). Corrected every concurrency claim to the documented env-var defaults. Made adversarial verification a required phase with one verdict vocabulary. Removed invented per-agent timeouts, the invented token-accounting model, and the invented positional CLI grammar. Split reference files so every rule has exactly one owner.

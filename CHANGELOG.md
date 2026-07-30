@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [4.0.1] - 2026-07-29
+
+Invocation and permission fixes found by asking a question the v4.0 release did not answer: does `/swarm-turbo` still work?
+
+It does - the skill directory name is the command, because custom commands were merged into skills. Verifying that surfaced three defects in v4.0.
+
+### Removed
+
+- **`allowed-tools` from `SKILL.md`.** That field is a **permission pre-approval for the invoking turn**, not a tool filter - the opposite of how v4.0 used it. Listing `Write`, `Edit` and `Bash` there silently auto-approved file writes and shell commands for a skill whose whole job is spawning dozens of agents. Your normal permission rules now apply. `disallowed-tools` is the field that actually removes tools from the pool.
+- **`commands/swarm-turbo.md`.** Where a skill and a command share a name, the skill takes precedence, so the file could never run - and in the plugin install path it would have collided with the skill on the same namespaced command. A duplicate that cannot execute is exactly the drift this project exists to avoid.
+
+### Added
+
+- **`argument-hint: [what to analyze, and how deep]`** so autocomplete shows what to type.
+- **An explicit `$ARGUMENTS` section at the top of `SKILL.md`.** Without the placeholder, Claude Code appends the typed request as `ARGUMENTS: <value>` at the very end - after the entire protocol. The request now lands where Phase 1 reads it, and the section is worded to read correctly when Claude invokes the skill itself with no arguments.
+- A section documenting how the skill is invoked, and why there is no command file.
+- Frontmatter guidance in `CONTRIBUTING.md`, including why `context: fork` must not be set here: a forked subagent has no `Workflow` tool and no `AskUserQuestion`, which would break both the engine choice and the approval gate.
+
+### Fixed
+
+- `INSTALL.md` no longer tells you to copy a command file that cannot run, and the upgrade steps now remove a v3 one if you have it.
+- The plugin-path note now states that the bare `/swarm-turbo` also works alongside the namespaced `/swarm-turbo:swarm-turbo`.
+
+### Verified against
+
+`code.claude.com/docs/en/skills` - the frontmatter field table, "How a skill gets its command name", and the precedence rule for a skill and a command sharing a name.
+
+---
+
 ## [4.0.0] - 2026-07-29 - REBUILD
 
 Rebuilt against **Claude Code v2.1.220**. Breaking: the six flat reference files are replaced by `references/`, and the agent registry no longer exists as a hardcoded list.
@@ -72,7 +101,7 @@ The verified names on the reference machine were different: `security-auditor`, 
 - Security veto replaced by a **security floor**: the reviewer holds trade-offs and must state a secure alternative, but on facts it wins by evidence like anyone else
 - Slash-command grammar is now a structured `args` object, documented and validated, instead of positional words the scripts never read
 - File layout: `references/` and `scripts/`, with **exactly one owner per rule**. In v3, routing lived in three files, security triggers in two, error handling in two and agent prompts in two — with the copies disagreeing
-- `SKILL.md` frontmatter reduced to verified fields only: `name`, `description`, `allowed-tools`
+- `SKILL.md` frontmatter reduced to verified fields only (see 4.0.1: `allowed-tools` was later removed, its semantics being a permission grant rather than a filter)
 
 ### Removed
 

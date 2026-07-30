@@ -84,6 +84,16 @@ Agents are not defined by this project - they come from plugins, or from `agents
 
 Never write an agent count into prose that will drift. The snapshot is dated; the discovery script is the source of truth.
 
+### Changing SKILL.md frontmatter
+
+Only these fields are real, and two of them are easy to get backwards:
+
+- **`allowed-tools` is a permission pre-approval for the invoking turn, not a tool filter.** Listing a tool there auto-approves it without asking. Do not add it back to this skill: an orchestrator that spawns dozens of agents must not silently grant itself `Write`, `Edit` or `Bash`.
+- **`disallowed-tools`** is the field that actually removes tools from the pool while the skill is active.
+- For a personal or project skill, `name` is a **display label only** - the command comes from the directory name.
+- `argument-hint` feeds autocomplete; keep it in sync with what the Request section expects.
+- `context: fork` would run the skill in a subagent. Do not set it here: a subagent has no `Workflow` tool and no `AskUserQuestion`, which breaks the engine choice and the approval gate.
+
 ### Adding a support subagent
 
 New agents in `agents/` use only verified frontmatter fields: `name`, `description`, `tools`, `disallowedTools`, `model`, `permissionMode`, `maxTurns`, `skills`, `mcpServers`, `hooks`, `memory`, `background`, `effort`, `isolation`, `color`.
@@ -183,12 +193,13 @@ State in the PR which of these you ran.
 │   ├── swarm-turbo-recon.md        # haiku  - structural reconnaissance
 │   ├── swarm-turbo-verifier.md     # sonnet - adversarial verification
 │   └── swarm-turbo-synthesizer.md  # opus   - dedupe, correlate, rank, cite
-├── workflows/
-│   ├── swarm-audit.js
-│   ├── swarm-review.js
-│   └── swarm-migrate.js
-└── commands/swarm-turbo.md         # Explicit entry point
+└── workflows/
+    ├── swarm-audit.js
+    ├── swarm-review.js
+    └── swarm-migrate.js
 ```
+
+There is deliberately no `commands/` directory. Custom commands were merged into skills, the skill directory name already provides `/swarm-turbo`, and where a skill and a command share a name the skill wins - so a command file could only drift out of sync.
 
 ---
 
